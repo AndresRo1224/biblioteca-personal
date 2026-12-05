@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { auth, DEMO, MODO } from '../api/client.js'
+import { auth } from '../api/client.js'
 import { Link } from '../router.jsx'
 import { Logo } from '../components/ui.jsx'
 
@@ -23,8 +23,8 @@ function AuthLayout({ children }) {
 }
 
 export function Login({ onLogin, aviso }) {
-  const [correo, setCorreo] = useState(DEMO.correo)
-  const [contrasena, setContrasena] = useState(DEMO.contrasena)
+  const [correo, setCorreo] = useState('')
+  const [contrasena, setContrasena] = useState('')
   const [error, setError] = useState('')
   const [cargando, setCargando] = useState(false)
   const submit = async (e) => {
@@ -44,8 +44,6 @@ export function Login({ onLogin, aviso }) {
         {error && <p className="err">⚠ {error}</p>}
         <button className="btn primary full" disabled={cargando}>{cargando ? 'Entrando…' : 'Iniciar sesión'}</button>
         <p className="muted center sp">¿No tienes cuenta? <Link to="/registro">Regístrate</Link></p>
-        <p className="hint">Cuenta de prueba ya escrita: {DEMO.correo} / {DEMO.contrasena}</p>
-        {MODO === 'api' && <p className="muted small sp">El servidor gratuito se duerme si nadie lo usa: la primera vez puede tardar cerca de un minuto.</p>}
       </form>
     </AuthLayout>
   )

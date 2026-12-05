@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// Enrutador mínimo con la History API. Las rutas son las del manual técnico (Tabla 11);
+// Enrutador mínimo con la History API.
 // vercel.json redirige cualquier ruta a index.html para que funcionen al recargar.
 const subs = new Set()
 export function navigate(to, { replace = false } = {}) {

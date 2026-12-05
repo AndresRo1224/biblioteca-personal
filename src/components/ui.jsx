@@ -73,7 +73,7 @@ export function Toasts() {
   return <div className="toasts">{list.map((t) => <p key={t.id} className={`toast ${t.kind}`}>{t.kind === 'ok' ? '✓' : '⚠'} {t.text}</p>)}</div>
 }
 
-/* Consola de peticiones a la API (apoyo para la sustentación) */
+/* Registro de peticiones a la API (se abre con Ctrl + Shift + A) */
 export function ApiConsole({ onClose }) {
   const [, setN] = useState(0)
   useEffect(() => apiLog.subscribe(() => setN((n) => n + 1)), [])
@@ -81,8 +81,8 @@ export function ApiConsole({ onClose }) {
   return (
     <aside className="console">
       <div className="console-h"><b>Peticiones a la API</b><button className="linklike" onClick={onClose}>Cerrar</button></div>
-      <p className="console-n">Así llama el frontend a la API REST (rutas y códigos del manual técnico).</p>
-      {rows.length === 0 && <p className="console-n">Todavía no hay peticiones. Usa la aplicación y aparecerán aquí.</p>}
+      
+      {rows.length === 0 && <p className="console-n">Todavía no hay peticiones.</p>}
       <ul>
         {rows.map((r, i) => (
           <li key={i}><span className={`m m-${r.method}`}>{r.method}</span><code>{r.ruta}</code><span className={`s s-${String(r.status)[0]}`}>{r.status}</span><span className="ms">{r.ms} ms</span></li>

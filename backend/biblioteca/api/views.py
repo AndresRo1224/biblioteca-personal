@@ -19,7 +19,9 @@ class Salud(APIView):
     authentication_classes = []
 
     def get(self, request):
-        return Response({"estado": "ok", "servicio": "API biblioteca personal"})
+        from django.conf import settings
+        en_atlas = bool(settings.MONGODB_URI) and not settings.USAR_MONGOMOCK
+        return Response({"estado": "ok", "servicio": "API biblioteca personal", "base_de_datos": "MongoDB Atlas" if en_atlas else "en memoria"})
 
 
 class Registro(APIView):

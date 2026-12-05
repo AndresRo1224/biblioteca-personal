@@ -17,6 +17,8 @@ export default function App() {
   const [consola, setConsola] = useState(false)
   const [aviso, setAviso] = useState('')
   const [noEncontrado, setNoEncontrado] = useState('')
+  const [servidor, setServidor] = useState(null)
+  useEffect(() => { api.estadoServidor().then(setServidor) }, [])
 
   // Rutas protegidas: sin sesión se redirige al inicio de sesión.
   useEffect(() => {
@@ -48,7 +50,7 @@ export default function App() {
   return (
     <div className="app">
       {api.MODO === 'api' ? (
-        <div className="demo api-on"><span className="dot" />Conectado a la API REST en Django · datos en MongoDB Atlas</div>
+        <div className="demo api-on"><span className="dot" />{servidor ? `Conectado a la API REST en Django · datos ${servidor.base_de_datos === 'MongoDB Atlas' ? 'en MongoDB Atlas' : 'en memoria (sin MongoDB Atlas)'}` : 'Conectando con la API REST en Django…'}</div>
       ) : (
         <div className="demo">Modo demostración: los datos se guardan en este navegador. La versión final usa la API en Django y MongoDB Atlas.
           <button className="linklike" onClick={() => { api.reiniciarDemo(); setUser(null); navigate('/login', { replace: true }); toast('Se reinició la demostración.') }}>Reiniciar demo</button></div>

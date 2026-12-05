@@ -8,3 +8,4 @@ const m = MODO === 'api' ? real : simulada
 
 export const { auth, contenidos, sesion, cerrarSesion, reiniciarDemo, DEMO } = m
 export { apiLog, ApiError } from './registro.js'
+export const estadoServidor = MODO === 'api' ? real.estadoServidor : async () => null

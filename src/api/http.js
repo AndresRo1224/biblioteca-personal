@@ -51,6 +51,10 @@ const cuerpo = (d) => ({
   total: d.categoria === 'videojuego' || d.total === '' || d.total == null ? null : Number(d.total),
 })
 
+export async function estadoServidor() {
+  try { const r = await fetch(BASE + '/'); return await r.json() } catch { return null }
+}
+
 export function sesion() { try { return get(K.refresh) ? JSON.parse(get(K.user)) : null } catch { return null } }
 export function cerrarSesion() { limpiar() }
 export function reiniciarDemo() { limpiar() }

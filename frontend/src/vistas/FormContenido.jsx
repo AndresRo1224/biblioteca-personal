@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { contenidos } from '../api/cliente.js'
+import BuscadorTitulo from '../componentes/BuscadorTitulo.jsx'
 import { toast } from '../componentes/ui.jsx'
 import { useSesion } from '../sesion.jsx'
 import { CATS, CREADOR } from '../utilidades/formato.js'
@@ -16,6 +17,7 @@ export default function FormContenido({ editar = false }) {
   const [err, setErr] = useState({})
   const [guardando, setGuardando] = useState(false)
   const [noExiste, setNoExiste] = useState('')
+  const [origen, setOrigen] = useState(null) // { fuente, previo } cuando el formulario se llenó con una sugerencia
 
   useEffect(() => {
     if (!editar) return
@@ -29,6 +31,16 @@ export default function FormContenido({ editar = false }) {
 
   const volver = editar ? `/contenidos/${id}` : '/biblioteca'
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const propio = (s, categoria) => (categoria === 'libro' ? s.total_paginas : categoria === 'pelicula' ? s.duracion_minutos : undefined)
+  const elegir = (s) => {
+    setOrigen({ fuente: s.fuente, previo: f })
+    setF((a) => ({
+      ...a, titulo: s.titulo, creador: s.creador || a.creador, anio: s.anio ?? a.anio, genero: s.genero || a.genero,
+      total: propio(s, a.categoria) ?? a.total, plataforma: a.categoria === 'videojuego' ? s.plataforma || a.plataforma : a.plataforma,
+    }))
+    setErr({})
+  }
+  const deshacer = () => { setF(origen.previo); setOrigen(null) }
   const enviar = async (e) => {
     e.preventDefault(); setErr({})
     if (!f.titulo.trim()) return setErr({ titulo: 'El título es obligatorio.' })
@@ -51,11 +63,25 @@ export default function FormContenido({ editar = false }) {
       <p className="lbl">Categoría</p>
       <div className="seg">
         {Object.entries(CATS).map(([k, v]) => (
-          <button type="button" key={k} disabled={editar} className={f.categoria === k ? 'on' : ''} onClick={() => setF({ ...f, categoria: k })}>{v}</button>
+          <button type="button" key={k} disabled={editar} className={f.categoria === k ? 'on' : ''} onClick={() => { setF({ ...f, categoria: k }); setOrigen(null) }}>{v}</button>
         ))}
       </div>
       {E('categoria')}
-      <label>Título *<input className={err.titulo ? 'bad' : ''} value={f.titulo} onChange={set('titulo')} maxLength={150} />{E('titulo')}</label>
+      <div className="field">
+        <label htmlFor="titulo">Título *</label>
+        <BuscadorTitulo
+          id="titulo" categoria={f.categoria} value={f.titulo} activo={!editar} invalido={Boolean(err.titulo)}
+          onChange={(titulo) => { setF({ ...f, titulo }); setOrigen(null) }} onElegir={elegir}
+        />
+        {E('titulo')}
+        {origen && (
+          <p className="nota-origen">
+            Datos tomados de {origen.fuente}. Revísalos antes de guardar.{' '}
+            <button type="button" className="linklike" onClick={deshacer}>Deshacer</button>
+          </p>
+        )}
+        {!editar && !origen && <p className="muted small ayuda">Escribe al menos 3 letras para ver coincidencias y llenar el resto de los datos.</p>}
+      </div>
       <div className="cols">
         <label>{CREADOR[f.categoria]}<input value={f.creador} onChange={set('creador')} maxLength={120} /></label>
         <label>Año<input className={err.anio ? 'bad' : ''} type="number" value={f.anio} onChange={set('anio')} />{E('anio')}</label>

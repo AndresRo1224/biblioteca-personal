@@ -12,6 +12,7 @@ backend/
 │   ├── dominio/     Modelo de dominio y estrategias de progreso
 │   ├── servicios.py ServicioBiblioteca (Facade)
 │   └── views.py     Endpoints REST
+├── catalogo/        Búsqueda de títulos en catálogos públicos (Open Library, Google Books, iTunes y Wikidata)
 ├── persistencia/    ConexionMongoDB (Singleton), repositorios, mapeo y migraciones
 ├── migraciones/     Scripts numerados de migración de datos
 ├── pruebas_carga/   Prueba de carga del RNF-01
@@ -39,6 +40,7 @@ Patrones de diseño: **Singleton** (`ConexionMongoDB`), **Factory Method** (`cre
 | PATCH | `/api/contenidos/{id}/estado/` | Cambia el estado manualmente |
 | PUT | `/api/contenidos/{id}/progreso/` | Registra el avance y recalcula el porcentaje y el estado |
 | PUT, DELETE | `/api/contenidos/{id}/valoracion/` | Crea, edita o elimina la calificación y la reseña |
+| GET | `/api/catalogo/buscar/?categoria=libro&q=rayuela` | Sugerencias de títulos para completar el formulario (máximo 60 consultas por minuto) |
 | GET | `/api/` | Estado del servicio |
 
 ## Instalación
@@ -61,6 +63,18 @@ Cuenta de prueba: `laura.martinez@correo.com` / `biblioteca123`.
 coverage run manage.py test
 coverage report
 ```
+
+## Catálogos externos
+
+Al escribir el título de un contenido nuevo, el frontend consulta `/api/catalogo/buscar/` y la API busca en catálogos públicos que no piden clave de acceso:
+
+| Categoría | Catálogo principal | Respaldo |
+| --- | --- | --- |
+| Libro | Open Library | Google Books |
+| Película | iTunes Search | Wikidata |
+| Videojuego | Wikidata | — |
+
+Cada catálogo se adapta al mismo formato de sugerencia (título, creador, año, género, imagen y páginas, minutos o plataforma). Las respuestas se guardan en caché un día, cada consulta espera como máximo 5 segundos y, si ningún catálogo responde, la API devuelve una lista vacía y el formulario se llena a mano. Para revisar la conexión con los catálogos: `python manage.py probar_catalogo`.
 
 ## Migraciones de datos
 

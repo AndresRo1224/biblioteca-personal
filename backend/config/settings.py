@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "persistencia",
     "cuentas",
     "biblioteca",
+    "catalogo",
 ]
 
 MIDDLEWARE = [
@@ -56,6 +57,8 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "UNAUTHENTICATED_USER": None,
     "EXCEPTION_HANDLER": "config.errores.manejador",
+    # Búsqueda en catálogos externos: hasta 60 consultas por minuto por usuario.
+    "DEFAULT_THROTTLE_RATES": {"catalogo": "60/min"},
 }
 
 # Tokens: 5 minutos el de acceso y 1 día el de renovación, valores por defecto de Simple JWT (Tabla 10).

@@ -1,5 +1,6 @@
 """Aplica las migraciones pendientes y crea la cuenta de prueba si no existe."""
 import faulthandler
+import os
 import sys
 
 from django.core.management import call_command
@@ -25,3 +26,8 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f"Cuenta de prueba creada con {n} contenidos.") if n else "La cuenta de prueba ya existe.")
         finally:
             faulthandler.cancel_dump_traceback_later()
+        if os.getenv("PROBAR_CATALOGO") == "1":
+            try:
+                call_command("probar_catalogo", stdout=self.stdout)
+            except Exception as e:  # la prueba de los catálogos nunca debe impedir el arranque
+                self.stdout.write(f"[catálogo] no se pudo probar: {e}")

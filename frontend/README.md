@@ -21,7 +21,7 @@ Las rutas de la biblioteca y de los contenidos están protegidas: sin una sesió
 src/
 ├── api/cliente.js      Cliente de la API: token, renovación, tiempo máximo de espera y adaptación del JSON
 ├── vistas/             Acceso, Biblioteca, FormContenido, Detalle y NoEncontrado
-├── componentes/ui.jsx  Componentes reutilizables
+├── componentes/        Componentes reutilizables y BuscadorTitulo (sugerencias de catálogos al escribir el título)
 ├── sesion.jsx          Estado de la sesión y manejo de errores 401
 └── utilidades/         Etiquetas y textos de la interfaz
 ```

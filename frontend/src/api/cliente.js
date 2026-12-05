@@ -16,16 +16,19 @@ function normalizar(data) {
   return String(data)
 }
 
-async function call(method, ruta, body, { auth = true, retry = true } = {}) {
+async function call(method, ruta, body, { auth = true, retry = true, signal } = {}) {
   const t0 = performance.now()
   const headers = { 'Content-Type': 'application/json' }
   if (auth && get(K.access)) headers.Authorization = `Bearer ${get(K.access)}`
   const control = new AbortController()
   const reloj = setTimeout(() => control.abort(), ESPERA_MAXIMA)
+  // Quien llama puede cancelar la petición (por ejemplo, el buscador cuando el usuario sigue escribiendo).
+  if (signal) signal.addEventListener('abort', () => control.abort(), { once: true })
   let res
   try {
     res = await fetch(BASE + ruta, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: control.signal })
   } catch (e) {
+    if (signal?.aborted) throw e
     registrar(method, ruta, 0, t0)
     throw new ApiError(0, e.name === 'AbortError'
       ? 'El servidor tardó demasiado en responder. Intenta de nuevo.'
@@ -38,7 +41,7 @@ async function call(method, ruta, body, { auth = true, retry = true } = {}) {
       const r = await call('POST', '/auth/token/refresh/', { refresh: get(K.refresh) }, { auth: false, retry: false })
       set(K.access, r.access)
     } catch { limpiar(); throw new ApiError(401, 'Tu sesión venció. Vuelve a iniciar sesión.') }
-    return call(method, ruta, body, { auth, retry: false })
+    return call(method, ruta, body, { auth, retry: false, signal })
   }
   if (!res.ok) throw new ApiError(res.status, normalizar(data))
   return data
@@ -103,6 +106,14 @@ export const contenidos = {
   registrarProgreso: async (id, valor) => desdeApi(await call('PUT', `/contenidos/${id}/progreso/`, { valor: Number(valor) })),
   guardarValoracion: async (id, v) => desdeApi(await call('PUT', `/contenidos/${id}/valoracion/`, v)),
   eliminarValoracion: (id) => call('DELETE', `/contenidos/${id}/valoracion/`),
+}
+
+// Catálogos externos: sugerencias de títulos para el formulario de un contenido nuevo.
+export const catalogo = {
+  buscar: async (categoria, q, signal) => {
+    const qs = new URLSearchParams({ categoria, q }).toString()
+    return (await call('GET', `/catalogo/buscar/?${qs}`, null, { signal })).resultados
+  },
 }
 
 export { apiLog, ApiError } from './registro.js'

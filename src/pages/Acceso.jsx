@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { auth, DEMO } from '../api/client.js'
+import { auth, DEMO, MODO } from '../api/client.js'
 import { Link } from '../router.jsx'
 import { Logo } from '../components/ui.jsx'
 
@@ -45,6 +45,7 @@ export function Login({ onLogin, aviso }) {
         <button className="btn primary full" disabled={cargando}>{cargando ? 'Entrando…' : 'Iniciar sesión'}</button>
         <p className="muted center sp">¿No tienes cuenta? <Link to="/registro">Regístrate</Link></p>
         <p className="hint">Cuenta de prueba ya escrita: {DEMO.correo} / {DEMO.contrasena}</p>
+        {MODO === 'api' && <p className="muted small sp">El servidor gratuito se duerme si nadie lo usa: la primera vez puede tardar cerca de un minuto.</p>}
       </form>
     </AuthLayout>
   )

@@ -24,10 +24,10 @@ export default function Detalle({ id, onError }) {
       const n = await contenidos.registrarProgreso(id, valor)
       cargar(n)
       toast(n.estado !== antes ? `Avance registrado. Ahora está ${ESTADOS[n.estado].toLowerCase()}.` : 'Avance registrado.')
-    } catch (x) { if (x.status === 400) setErrAvance(x.data); else onError(x) }
+    } catch (x) { if (x.status === 400) setErrAvance(typeof x.data === 'string' ? x.data : Object.values(x.data)[0]); else onError(x) }
   }
   const estado = async (e) => { try { cargar(await contenidos.cambiarEstado(id, e)); toast(`Estado cambiado a ${ESTADOS[e].toLowerCase()}.`) } catch (x) { onError(x) } }
-  const valorar = async () => { try { cargar(await contenidos.guardarValoracion(id, { calificacion: cal, resena })); toast('Valoración guardada.') } catch (x) { x.status === 400 ? toast(x.data, 'warn') : onError(x) } }
+  const valorar = async () => { try { cargar(await contenidos.guardarValoracion(id, { calificacion: cal, resena })); toast('Valoración guardada.') } catch (x) { x.status === 400 ? toast(typeof x.data === 'string' ? x.data : Object.values(x.data)[0], 'warn') : onError(x) } }
   const quitarValoracion = async () => { try { await contenidos.eliminarValoracion(id); cargar({ ...item, calificacion: 0, resena: '' }); toast('Valoración eliminada.') } catch (x) { onError(x) } }
   const eliminar = async () => { try { await contenidos.eliminar(id); toast(`«${item.titulo}» se eliminó.`); navigate('/biblioteca', { replace: true }) } catch (x) { onError(x) } }
   const paso = item.categoria === 'libro' ? 10 : item.categoria === 'pelicula' ? 15 : 10

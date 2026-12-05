@@ -184,7 +184,7 @@ label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 0; }
 .toast { background: var(--ink); color: var(--paper); border-radius: 12px; padding: 10px 16px; font-weight: 600; font-size: 14px; box-shadow: 0 10px 24px rgba(22,33,58,.25); animation: rise .3s ease both; }
 .toast.warn { background: var(--red); }
 
-.console { position: fixed; right: 18px; bottom: 18px; width: 460px; max-height: 60vh; overflow: auto; background: #0F1729; color: #D7DEEE; border-radius: 14px; padding: 14px 16px; box-shadow: 0 18px 40px rgba(0,0,0,.35); z-index: 30; font-size: 12.5px; animation: rise .3s ease both; }
+.console { position: fixed; left: 18px; bottom: 18px; width: 440px; max-height: 60vh; overflow: auto; background: #0F1729; color: #D7DEEE; border-radius: 14px; padding: 14px 16px; box-shadow: 0 18px 40px rgba(0,0,0,.35); z-index: 30; font-size: 12.5px; animation: rise .3s ease both; }
 .console-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .console-h b { color: var(--paper); font-size: 14px; }
 .console-h .linklike { color: var(--amber); }
@@ -228,3 +228,5 @@ label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 0; }
   .inline { flex-wrap: wrap; }
 }
 @media (max-width: 820px) { .toasts { bottom: 86px; width: calc(100% - 32px); } .toast { text-align: center; } }
+.demo.api-on { background: #12362A; color: #CFEBDD; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.demo .dot { width: 8px; height: 8px; border-radius: 50%; background: #5BD69A; box-shadow: 0 0 0 3px rgba(91,214,154,.25); }

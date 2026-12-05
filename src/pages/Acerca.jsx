@@ -1,4 +1,5 @@
 import { Link } from '../router.jsx'
+import { MODO } from '../api/client.js'
 
 const EQUIPO = [
   ['Manuel Isaac Gómez Galvis', 'Product Owner'],
@@ -37,7 +38,7 @@ export default function Acerca() {
             <i>→</i>
             <div><b>Datos</b><span>MongoDB Atlas</span></div>
           </div>
-          <p className="muted small sp">Patrones: cliente-servidor y capas; en el código, Singleton, Factory Method, Strategy y Facade. En este prototipo, la API se simula en el navegador con las mismas rutas y códigos de respuesta.</p>
+          <p className="muted small sp">Patrones: cliente-servidor y capas; en el código, Singleton, Factory Method, Strategy y Facade. {MODO === 'api' ? 'Esta versión está conectada a la API real.' : 'En modo demostración, la API se simula en el navegador con las mismas rutas y códigos de respuesta.'}</p>
         </div>
       </div>
       <div className="panel">

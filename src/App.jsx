@@ -47,8 +47,12 @@ export default function App() {
 
   return (
     <div className="app">
-      <div className="demo">Prototipo de demostración: los datos se guardan en este navegador. La versión final usa la API en Django y MongoDB Atlas.
-        <button className="linklike" onClick={() => { api.reiniciarDemo(); setUser(null); navigate('/login', { replace: true }); toast('Se reinició la demostración.') }}>Reiniciar demo</button></div>
+      {api.MODO === 'api' ? (
+        <div className="demo api-on"><span className="dot" />Conectado a la API REST en Django · datos en MongoDB Atlas</div>
+      ) : (
+        <div className="demo">Modo demostración: los datos se guardan en este navegador. La versión final usa la API en Django y MongoDB Atlas.
+          <button className="linklike" onClick={() => { api.reiniciarDemo(); setUser(null); navigate('/login', { replace: true }); toast('Se reinició la demostración.') }}>Reiniciar demo</button></div>
+      )}
       {user && (
         <header className="top">
           <Link className="brand" to="/biblioteca"><Logo /> Biblioteca personal</Link>
@@ -62,7 +66,7 @@ export default function App() {
         </header>
       )}
       <main className={user ? 'wrap' : ''}>{page}</main>
-      {user && <footer className="foot">Ingeniería del Software A194 · UTS · Rangel, Oñate, Gómez e Idárraga · Prototipo v0.2</footer>}
+      {user && <footer className="foot">Ingeniería del Software A194 · UTS · Rangel, Oñate, Gómez e Idárraga · v1.0</footer>}
       {consola && <ApiConsole onClose={() => setConsola(false)} />}
       <Toasts />
     </div>

@@ -20,7 +20,8 @@ class ConexionMongoDB:
                     log.warning("MONGODB_URI no está definida: se usa una base de datos en memoria.")
             else:
                 from pymongo import MongoClient
-                cls._cliente = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=8000, tz_aware=True)
+                cls._cliente = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=8000, connectTimeoutMS=10000,
+                                           socketTimeoutMS=30000, tz_aware=True)
             cls._db = cls._cliente[settings.MONGODB_DB_NAME]
             cls._db.usuarios.create_index("correo", unique=True)
             cls._db.contenidos.create_index([("usuario_id", 1), ("fecha_creacion", -1)])

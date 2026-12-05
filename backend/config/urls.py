@@ -1,3 +1,9 @@
 from django.urls import include, path
 
-urlpatterns = [path("api/", include("biblioteca.api.urls"))]
+from .views import salud
+
+urlpatterns = [
+    path("api/", salud),
+    path("api/auth/", include("cuentas.urls")),
+    path("api/contenidos/", include("biblioteca.urls")),
+]

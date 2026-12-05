@@ -1,52 +1,78 @@
-# API REST · Biblioteca personal de entretenimiento
+# Backend · API REST de la biblioteca personal
 
-Backend en **Django REST framework** con **MongoDB Atlas** (PyMongo) y autenticación con **tokens JWT**.
+API en **Django REST framework** con **MongoDB Atlas** (PyMongo) y autenticación con **Simple JWT**.
 
-## Arquitectura en capas
+## Estructura
 
-| Capa | Carpeta | Contenido |
-| --- | --- | --- |
-| Presentación | `biblioteca/api/` | Endpoints, serializadores (validación) y autenticación JWT |
-| Negocio | `biblioteca/servicios/`, `biblioteca/dominio/` | `ServicioBiblioteca` (Facade), `ServicioUsuarios`, estrategias de progreso (Strategy y Factory Method) |
-| Persistencia | `biblioteca/persistencia/` | `ConexionMongoDB` (Singleton) y repositorios |
+```
+backend/
+├── config/          Configuración, rutas y manejo de errores
+├── cuentas/         Módulo de cuenta: registro, inicio de sesión y tokens (ServicioUsuarios)
+├── biblioteca/      Catálogo, seguimiento y valoración
+│   ├── dominio/     Modelo de dominio y estrategias de progreso
+│   ├── servicios.py ServicioBiblioteca (Facade)
+│   └── views.py     Endpoints REST
+├── persistencia/    ConexionMongoDB (Singleton), repositorios, mapeo y migraciones
+├── migraciones/     Scripts numerados de migración de datos
+├── pruebas_carga/   Prueba de carga del RNF-01
+└── scripts/         Copias de seguridad con mongodump y mongorestore
+```
+
+| Capa | Componentes |
+| --- | --- |
+| Presentación | Endpoints REST (vistas y serializadores) y autenticación con tokens JWT |
+| Negocio | `ServicioBiblioteca`, `ServicioUsuarios` y el modelo de dominio |
+| Persistencia | `RepositorioUsuarios`, `RepositorioContenidos` y `ConexionMongoDB` |
+
+Patrones de diseño: **Singleton** (`ConexionMongoDB`), **Factory Method** (`crear_estrategia()` de `Contenido`, redefinido en `Libro`, `Pelicula` y `Videojuego`), **Strategy** (`EstrategiaProgreso`: `PorPaginas`, `PorMinutos` y `PorPorcentaje`) y **Facade** (`ServicioBiblioteca`).
 
 ## Endpoints
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/api/auth/registro/` | Crea una cuenta y devuelve los tokens |
+| POST | `/api/auth/registro/` | Crea una cuenta. No requiere token |
 | POST | `/api/auth/login/` | Devuelve el token de acceso (5 min) y el de renovación (1 día) |
 | POST | `/api/auth/token/refresh/` | Entrega un token de acceso nuevo |
 | GET | `/api/contenidos/` | Lista los contenidos del usuario (`q`, `categoria`, `estado`) |
 | POST | `/api/contenidos/` | Registra un contenido como pendiente y con 0 % |
 | GET, PUT, DELETE | `/api/contenidos/{id}/` | Consulta, edita o elimina un contenido |
 | PATCH | `/api/contenidos/{id}/estado/` | Cambia el estado manualmente |
-| PUT | `/api/contenidos/{id}/progreso/` | Registra el avance y recalcula porcentaje y estado |
-| PUT, DELETE | `/api/contenidos/{id}/valoracion/` | Guarda o elimina la calificación y la reseña |
+| PUT | `/api/contenidos/{id}/progreso/` | Registra el avance y recalcula el porcentaje y el estado |
+| PUT, DELETE | `/api/contenidos/{id}/valoracion/` | Crea, edita o elimina la calificación y la reseña |
+| GET | `/api/` | Estado del servicio |
 
-Códigos: 200, 201, 204, 400 (datos no válidos), 401 (sin token o vencido) y 404 (no existe o es de otro usuario).
-
-## Correr en el computador
+## Instalación
 
 ```bash
 cd backend
 python -m venv venv
-venv\Scripts\activate        # macOS o Linux: source venv/bin/activate
+venv\Scripts\activate            # macOS o Linux: source venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env       # completar MONGODB_URI; sin ella se usa una base en memoria
-python manage.py sembrar_demo
+copy .env.example .env           # completar los valores
+python manage.py sembrar_demo    # aplica las migraciones y crea la cuenta de prueba
 python manage.py runserver
 ```
+
+Cuenta de prueba: `laura.martinez@correo.com` / `biblioteca123`.
 
 ## Pruebas
 
 ```bash
-USAR_MONGOMOCK=True coverage run manage.py test biblioteca
-coverage report --include="biblioteca/*" --omit="biblioteca/tests/*"
+coverage run manage.py test
+coverage report
 ```
 
-10 pruebas de la API y del dominio, con una cobertura del 93 % (la meta del RNF-09 es 60 %).
+## Migraciones de datos
 
-## Publicar en Render
+Cada documento guarda `version_esquema`. Los cambios de estructura se hacen con scripts numerados en `migraciones/`, cada uno con una función `aplicar(db)`. Se ejecutan con `python manage.py migrar` y quedan registrados en la colección `migraciones_aplicadas`. Antes de migrar en producción, hacer una copia con `scripts/respaldar.sh`.
 
-El archivo `render.yaml` de la raíz crea el servicio. En Render: **New → Blueprint**, elegir este repositorio y escribir `MONGODB_URI` con la cadena de conexión de MongoDB Atlas. La cuenta de prueba (`laura.martinez@correo.com` / `biblioteca123`) se crea sola al arrancar.
+## Rendimiento y escalabilidad
+
+```bash
+python pruebas_carga/carga.py --url https://<api>.onrender.com/api --usuarios 20   # RNF-01
+MONGODB_DB_NAME=biblioteca_carga python manage.py cargar_datos_prueba              # RNF-07: 50 usuarios × 500 registros
+```
+
+## Publicación en Render
+
+`render.yaml` describe el servicio. Variables de entorno: `SECRET_KEY`, `DEBUG=False`, `MONGODB_URI`, `MONGODB_DB_NAME` y `CORS_ALLOWED_ORIGINS` con el dominio del frontend en Vercel.

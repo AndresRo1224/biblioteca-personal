@@ -1,13 +1,14 @@
-"""Crea la cuenta de prueba con contenidos de ejemplo. Si ya existe, no hace nada."""
+"""Aplica las migraciones pendientes y crea la cuenta de prueba si no existe."""
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
-from biblioteca.persistencia.conexion import ConexionMongoDB
-from biblioteca.persistencia.semilla import sembrar
+from persistencia.semilla import sembrar
 
 
 class Command(BaseCommand):
-    help = "Crea la cuenta de prueba de la demostración"
+    help = "Prepara la base de datos: migraciones pendientes y cuenta de prueba"
 
     def handle(self, *args, **opciones):
-        n = sembrar(ConexionMongoDB.obtener())
+        call_command("migrar", stdout=self.stdout)
+        n = sembrar()
         self.stdout.write(self.style.SUCCESS(f"Cuenta de prueba creada con {n} contenidos.") if n else "La cuenta de prueba ya existe.")

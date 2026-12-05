@@ -1,6 +1,6 @@
 from django.apps import AppConfig
 
 
-class BibliotecaConfig(AppConfig):
+class Config(AppConfig):
     name = "biblioteca"
-    verbose_name = "Biblioteca personal"
+    default_auto_field = "django.db.models.AutoField"

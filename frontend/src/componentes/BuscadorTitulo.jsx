@@ -1,4 +1,4 @@
-// Campo de título con sugerencias de catálogos públicos (Open Library, iTunes, Wikidata).
+// Campo de título con sugerencias de catálogos públicos (Open Library y Wikidata).
 // Mientras el usuario escribe, consulta la API y muestra las coincidencias; al elegir una,
 // el formulario se llena con sus datos. Si no hay resultados, el campo funciona como uno normal.
 import { useEffect, useRef, useState } from 'react'

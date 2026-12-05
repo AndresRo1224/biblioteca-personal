@@ -1,3 +1,4 @@
+import time
 from unittest import mock
 
 from django.core.cache import cache
@@ -7,7 +8,7 @@ from rest_framework.test import APIClient
 from persistencia.conexion import ConexionMongoDB
 
 from . import fuentes
-from .fuentes import ErrorFuente, GoogleBooks, ITunes, OpenLibrary, genero_libro, limpiar_genero
+from .fuentes import Carrera, ErrorFuente, OpenLibrary, genero_libro, limpiar_genero
 from .servicio import ServicioCatalogo
 
 OPEN_LIBRARY = {"numFound": 2, "docs": [
@@ -20,18 +21,6 @@ OPEN_LIBRARY = {"numFound": 2, "docs": [
      "editions": {"docs": [{"title": "El principito", "language": ["spa"]}]}},
     {"key": "/works/OL2W"},
 ]}
-
-GOOGLE_BOOKS = {"items": [{"volumeInfo": {
-    "title": "Rayuela", "authors": ["Julio Cortázar"], "publishedDate": "2019-05-02", "pageCount": 736,
-    "categories": ["Fiction"], "imageLinks": {"smallThumbnail": "http://books.google.com/x.jpg"}}}]}
-
-ITUNES = {"resultCount": 2, "results": [
-    {"wrapperType": "track", "kind": "feature-movie", "trackName": "Interestelar", "artistName": "Christopher Nolan",
-     "releaseDate": "2014-11-07T08:00:00Z", "trackTimeMillis": 10149300, "primaryGenreName": "Ciencia ficción y fantasía",
-     "artworkUrl100": "https://is1-ssl.mzstatic.com/image/100x100bb.jpg"},
-    {"wrapperType": "track", "kind": "song", "trackName": "Interstellar (banda sonora)"},
-]}
-
 
 def entidad(qid, etiqueta_es, **claims):
     def declaracion(v):
@@ -68,20 +57,6 @@ class FuentesTests(SimpleTestCase):
         self.assertEqual((r[1]["titulo"], r[1]["genero"]), ("El principito", "Fábula"))
         self.assertNotIn("total_paginas", r[1])
 
-    def test_google_books(self):
-        with mock.patch.object(fuentes, "pedir_json", return_value=GOOGLE_BOOKS):
-            r = GoogleBooks().buscar("rayuela", 6)[0]
-        self.assertEqual((r["anio"], r["total_paginas"], r["genero"]), (2019, 736, "Ficción"))
-        self.assertTrue(r["imagen"].startswith("https://"))
-
-    def test_itunes_convierte_la_duracion_a_minutos(self):
-        with mock.patch.object(fuentes, "pedir_json", return_value=ITUNES):
-            r = ITunes().buscar("interestelar", 6)
-        self.assertEqual(len(r), 1)
-        self.assertEqual((r[0]["titulo"], r[0]["creador"], r[0]["anio"], r[0]["duracion_minutos"]),
-                         ("Interestelar", "Christopher Nolan", 2014, 169))
-        self.assertIn("200x200bb", r[0]["imagen"])
-
     def test_wikidata_filtra_por_tipo_y_completa_los_nombres(self):
         with mock.patch.object(fuentes, "pedir_json", side_effect=wikidata_falso):
             r = fuentes.VIDEOJUEGOS_WIKIDATA.buscar("minecraft", 6)
@@ -91,12 +66,33 @@ class FuentesTests(SimpleTestCase):
                           "genero": "Supervivencia", "plataforma": "Windows, Nintendo Switch"})
         self.assertIn("Special:FilePath/Minecraft_logo.png", r[0]["imagen"])
 
-    def test_wikidata_peliculas_toma_la_duracion(self):
-        pelicula = entidad("Q9", "Coco", P31=["Q202866"], P2047=[{"amount": "+105", "unit": "http://www.wikidata.org/entity/Q7727"}])
-        respuestas = [{"search": [{"id": "Q9"}]}, {"search": []}, {"entities": {"Q9": pelicula}}]
+    def test_wikidata_peliculas_toma_la_duracion_y_el_nombre_mul(self):
+        pelicula = entidad("Q9", "Coco", P31=["Q202866"], P57=["Q8"],
+                           P2047=[{"amount": "+105", "unit": "http://www.wikidata.org/entity/Q7727"}])
+        director = {"id": "Q8", "labels": {"mul": {"language": "mul", "value": "Lee Unkrich"}}}
+        respuestas = [{"search": [{"id": "Q9"}]}, {"search": []}, {"entities": {"Q9": pelicula}}, {"entities": {"Q8": director}}]
         with mock.patch.object(fuentes, "pedir_json", side_effect=respuestas):
             r = fuentes.PELICULAS_WIKIDATA.buscar("coco", 6)
-        self.assertEqual((r[0]["titulo"], r[0]["duracion_minutos"]), ("Coco", 105))
+        self.assertEqual((r[0]["titulo"], r[0]["creador"], r[0]["duracion_minutos"]), ("Coco", "Lee Unkrich", 105))
+
+    def test_wikidata_libros_toma_las_paginas(self):
+        libro = entidad("Q7", "Rayuela", P31=["Q8261"], P1104=[{"amount": "+600", "unit": "1"}])
+        respuestas = [{"search": [{"id": "Q7"}]}, {"search": []}, {"entities": {"Q7": libro}}]
+        with mock.patch.object(fuentes, "pedir_json", side_effect=respuestas):
+            r = fuentes.LIBROS_WIKIDATA.buscar("rayuela", 6)
+        self.assertEqual((r[0]["titulo"], r[0]["total_paginas"]), ("Rayuela", 600))
+
+    def test_carrera_usa_el_principal_si_responde_a_tiempo(self):
+        carrera = Carrera(FuenteFalsa("A", [s("Uno")]), FuenteFalsa("B", [s("Dos")]), espera=1)
+        self.assertEqual(carrera.buscar("x", 6)[0]["titulo"], "Uno")
+
+    def test_carrera_usa_el_respaldo_si_el_principal_tarda_o_falla(self):
+        lenta = FuenteFalsa("A", [s("Uno")], demora=0.5)
+        self.assertEqual(Carrera(lenta, FuenteFalsa("B", [s("Dos")]), espera=0.1).buscar("x", 6)[0]["titulo"], "Dos")
+        caida = FuenteFalsa("A", ErrorFuente("caída"))
+        self.assertEqual(Carrera(caida, FuenteFalsa("B", [s("Dos")]), espera=1).buscar("x", 6)[0]["titulo"], "Dos")
+        vacia = FuenteFalsa("A", [])
+        self.assertEqual(Carrera(vacia, FuenteFalsa("B", [s("Dos")]), espera=1).buscar("x", 6)[0]["titulo"], "Dos")
 
     def test_generos(self):
         self.assertEqual(genero_libro(["Juvenile fiction", "Fables"]), "Fábula")
@@ -112,11 +108,12 @@ class FuentesTests(SimpleTestCase):
 
 
 class FuenteFalsa:
-    def __init__(self, nombre, resultado):
-        self.nombre, self.resultado, self.llamadas = nombre, resultado, 0
+    def __init__(self, nombre, resultado, demora=0):
+        self.nombre, self.resultado, self.llamadas, self.demora = nombre, resultado, 0, demora
 
     def buscar(self, texto, limite):
         self.llamadas += 1
+        time.sleep(self.demora)
         if isinstance(self.resultado, Exception):
             raise self.resultado
         return self.resultado

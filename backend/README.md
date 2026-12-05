@@ -12,7 +12,7 @@ backend/
 │   ├── dominio/     Modelo de dominio y estrategias de progreso
 │   ├── servicios.py ServicioBiblioteca (Facade)
 │   └── views.py     Endpoints REST
-├── catalogo/        Búsqueda de títulos en catálogos públicos (Open Library, Google Books, iTunes y Wikidata)
+├── catalogo/        Búsqueda de títulos en catálogos públicos (Open Library y Wikidata)
 ├── persistencia/    ConexionMongoDB (Singleton), repositorios, mapeo y migraciones
 ├── migraciones/     Scripts numerados de migración de datos
 ├── pruebas_carga/   Prueba de carga del RNF-01
@@ -68,11 +68,11 @@ coverage report
 
 Al escribir el título de un contenido nuevo, el frontend consulta `/api/catalogo/buscar/` y la API busca en catálogos públicos que no piden clave de acceso:
 
-| Categoría | Catálogo principal | Respaldo |
-| --- | --- | --- |
-| Libro | Open Library | Google Books |
-| Película | iTunes Search | Wikidata |
-| Videojuego | Wikidata | — |
+| Categoría | Catálogo |
+| --- | --- |
+| Libro | Open Library y Wikidata a la vez: se usa Open Library si responde en 4 segundos, porque trae el número de páginas; si no, Wikidata |
+| Película | Wikidata |
+| Videojuego | Wikidata |
 
 Cada catálogo se adapta al mismo formato de sugerencia (título, creador, año, género, imagen y páginas, minutos o plataforma). Las respuestas se guardan en caché un día, cada consulta espera como máximo 5 segundos y, si ningún catálogo responde, la API devuelve una lista vacía y el formulario se llena a mano. Para revisar la conexión con los catálogos: `python manage.py probar_catalogo`.
 

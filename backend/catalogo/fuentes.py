@@ -1,4 +1,5 @@
-"""Catálogos públicos que se consultan para sugerir títulos mientras el usuario escribe.
+"""Catálogos públicos que se consultan para sugerir títulos mientras el usuario escribe:
+Open Library para libros y Wikidata para libros, películas y videojuegos.
 
 Cada fuente traduce la respuesta de su catálogo a un mismo formato de sugerencia (patrón Adapter):
 titulo, creador, anio, genero, imagen, fuente y, según la categoría, total_paginas,
@@ -8,6 +9,7 @@ import json
 import re
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 AGENTE = "BibliotecaPersonal/1.0 (https://github.com/AndresRo1224/biblioteca-personal)"
 ESPERA = 5  # segundos como máximo por consulta
@@ -95,47 +97,7 @@ class OpenLibrary:
         return salida
 
 
-class GoogleBooks:
-    nombre = "Google Books"
-    URL = "https://www.googleapis.com/books/v1/volumes"
-    CAMPOS = "items(volumeInfo(title,authors,publishedDate,pageCount,categories,imageLinks/smallThumbnail))"
-
-    def buscar(self, texto, limite):
-        datos = pedir_json(self.URL, {"q": texto, "langRestrict": "es", "printType": "books",
-                                      "maxResults": 20, "fields": self.CAMPOS})
-        salida = []
-        for item in datos.get("items", []):
-            v = item.get("volumeInfo", {})
-            if not v.get("title"):
-                continue
-            portada = (v.get("imageLinks") or {}).get("smallThumbnail", "").replace("http://", "https://")
-            salida.append(sugerencia(self.nombre, v["title"], (v.get("authors") or [""])[0], anio_de(v.get("publishedDate")),
-                                     genero_libro(v.get("categories")), portada,
-                                     total_paginas=v.get("pageCount") or None))
-        return salida
-
-
-# ---------- películas ----------
-
-class ITunes:
-    nombre = "iTunes"
-    URL = "https://itunes.apple.com/search"
-
-    def buscar(self, texto, limite):
-        datos = pedir_json(self.URL, {"term": texto, "media": "movie", "entity": "movie", "country": "co",
-                                      "lang": "es_mx", "limit": limite * 2})
-        salida = []
-        for r in datos.get("results", []):
-            if not r.get("trackName") or r.get("kind", "feature-movie") != "feature-movie":
-                continue
-            minutos = round(r["trackTimeMillis"] / 60000) if r.get("trackTimeMillis") else None
-            portada = (r.get("artworkUrl100") or "").replace("100x100bb", "200x200bb")
-            salida.append(sugerencia(self.nombre, r["trackName"], r.get("artistName", ""), anio_de(r.get("releaseDate")),
-                                     r.get("primaryGenreName", ""), portada, duracion_minutos=minutos))
-        return salida
-
-
-# ---------- Wikidata (videojuegos y respaldo de películas) ----------
+# ---------- Wikidata ----------
 
 WIKIDATA = "https://www.wikidata.org/w/api.php"
 MINUTOS_POR_UNIDAD = {"Q7727": 1, "Q11574": 1 / 60, "Q25235": 60}  # minuto, segundo, hora
@@ -160,8 +122,9 @@ def ids(entidad, propiedad):
 
 
 def etiqueta(entidad, solo_espanol=False):
+    """Nombre en español; si no hay, el nombre común a varios idiomas ("mul") y, por último, en inglés."""
     nombres = entidad.get("labels", {})
-    elegido = nombres.get("es") or ({} if solo_espanol else nombres.get("en")) or {}
+    elegido = nombres.get("es") or nombres.get("mul") or ({} if solo_espanol else nombres.get("en")) or {}
     return elegido.get("value", "")
 
 
@@ -184,7 +147,7 @@ class Wikidata:
         self.nombre = "Wikidata"
         self.tipos = set(tipos)       # valores aceptados de P31 (instancia de)
         self.creador = creador        # P57 director, P178 desarrollador
-        self.propio = propio          # "duracion_minutos" o "plataforma"
+        self.propio = propio          # "total_paginas", "duracion_minutos" o "plataforma"
 
     def candidatos(self, texto):
         vistos = []
@@ -200,7 +163,7 @@ class Wikidata:
         if not lista:
             return {}
         r = pedir_json(WIKIDATA, {"action": "wbgetentities", "ids": "|".join(lista), "props": props,
-                                  "languages": "es|en", "format": "json"})
+                                  "languages": "es|mul|en", "format": "json"})
         return r.get("entities", {})
 
     def buscar(self, texto, limite):
@@ -224,7 +187,10 @@ class Wikidata:
                 imagen = ("https://commons.wikimedia.org/wiki/Special:FilePath/"
                           f"{urllib.parse.quote(imagen.replace(' ', '_'))}?width=120")
             propios = {}
-            if self.propio == "duracion_minutos":
+            if self.propio == "total_paginas":
+                paginas = [abs(float(v["amount"])) for v in valores(e, "P1104") if isinstance(v, dict) and v.get("amount")]
+                propios["total_paginas"] = round(paginas[0]) if paginas else None
+            elif self.propio == "duracion_minutos":
                 for v in valores(e, "P2047"):
                     factor = MINUTOS_POR_UNIDAD.get(str(v.get("unit", "")).rsplit("/", 1)[-1])
                     if factor:
@@ -239,14 +205,41 @@ class Wikidata:
         return salida
 
 
+class Carrera:
+    """Consulta dos catálogos a la vez. Usa el principal si responde a tiempo y con resultados;
+    si tarda más de `espera` segundos o no encuentra nada, usa lo que trajo el respaldo."""
+
+    def __init__(self, principal, respaldo, espera):
+        self.principal, self.respaldo, self.espera = principal, respaldo, espera
+        self.nombre = f"{principal.nombre} o {respaldo.nombre}"
+
+    def buscar(self, texto, limite):
+        hilos = ThreadPoolExecutor(max_workers=2)
+        try:
+            principal = hilos.submit(self.principal.buscar, texto, limite)
+            respaldo = hilos.submit(self.respaldo.buscar, texto, limite)
+            try:
+                resultados = principal.result(timeout=self.espera)
+                if resultados:
+                    return resultados
+            except Exception:  # tardó más de la espera o falló
+                pass
+            return respaldo.result(timeout=ESPERA * 3)
+        finally:
+            hilos.shutdown(wait=False)
+
+
+LIBROS_WIKIDATA = Wikidata(
+    tipos=["Q7725634", "Q571", "Q8261", "Q47461344", "Q149537", "Q1279564", "Q725377", "Q8274", "Q5185279"],
+    creador="P50", propio="total_paginas")  # obra literaria, libro, novela, obra escrita, novela corta, cuentos, novela gráfica, manga, poema
 PELICULAS_WIKIDATA = Wikidata(
     tipos=["Q11424", "Q24869", "Q202866", "Q29168811", "Q506240", "Q24862"],  # película, largometraje, animada…
     creador="P57", propio="duracion_minutos")
 VIDEOJUEGOS_WIKIDATA = Wikidata(tipos=["Q7889"], creador="P178", propio="plataforma")
 
-# Orden en que se consultan: si la primera fuente falla o no encuentra nada, se usa la siguiente.
+# Open Library trae el número de páginas, pero a veces tarda; Wikidata responde en uno o dos segundos.
 FUENTES = {
-    "libro": [OpenLibrary(), GoogleBooks()],
-    "pelicula": [ITunes(), PELICULAS_WIKIDATA],
+    "libro": [Carrera(OpenLibrary(), LIBROS_WIKIDATA, espera=4)],
+    "pelicula": [PELICULAS_WIKIDATA],
     "videojuego": [VIDEOJUEGOS_WIKIDATA],
 }
